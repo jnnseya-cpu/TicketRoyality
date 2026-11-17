@@ -8,13 +8,14 @@ export const metadata: Metadata = {
   description: 'What data TicketRoyality collects, why, and what control you have over it.',
 };
 
-const LAST_UPDATED = '5 August 2026';
+const LAST_UPDATED = '17 November 2026';
 
 const SECTIONS: Array<{ heading: string; paragraphs: string[] }> = [
   {
     heading: '1. Who controls your data',
     paragraphs: [
       'TicketRoyality is the data controller for your account, your purchases and your use of the platform. Where an organiser receives attendee data for an event you booked, that organiser is a separate controller for their own use of it.',
+      'TicketRoyality is registered with the UK Information Commissioner’s Office (ICO) under data protection registration number C2089949.',
       'Contact our data protection team at privacy@ticketroyality.com.',
     ],
   },
