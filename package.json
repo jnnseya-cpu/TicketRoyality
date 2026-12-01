@@ -117,7 +117,7 @@
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.6",
     "@firebase/rules-unit-testing": "^4.0.1",
-    "@types/node": "^22.13.1",
+    "@types/node": "^26.6.11",
     "@types/nodemailer": "^8.0.1",
     "@types/react": "^19.0.8",
     "@types/react-dom": "^19.0.3",
