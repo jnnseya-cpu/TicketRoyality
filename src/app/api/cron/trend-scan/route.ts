@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-import { isAuthorisedCron } from '@/shared/cron';
+import { isAuthorisedCron } from '@/backend/security/cron';
 import { runTrendScan } from '@/backend/trend/trend-scan';
 
 export const runtime = 'nodejs';

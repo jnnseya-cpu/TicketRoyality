@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-import { isAuthorisedCron } from '@/shared/cron';
+import { isAuthorisedCron } from '@/backend/security/cron';
 import { sweepAutoPricing } from '@/backend/services/dynamic-pricing';
 
 export const runtime = 'nodejs';

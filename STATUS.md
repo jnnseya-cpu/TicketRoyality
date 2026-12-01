@@ -993,6 +993,27 @@ price"). One surface leaked face — the homepage **video spotlight** (`VideoAds
 `allInPriceLabelFromMajor`, so every "from £X" on the site includes the fee. Verified:
 typecheck, lint, build.
 
+### 1 December — layer boundary repair: cron auth moved out of `shared/` (owner: "separate frontend and backend and shared, then stabilise")
+
+Audited the four layers against their lint-enforced dependency diagram (`app`/`frontend` →
+`shared`; `app`/`backend` → `shared`; `shared` depends on nothing; `frontend` never reaches
+`backend`). **No cross-layer import leaks** — neither the `@/`-aliased ones the `no-restricted-imports`
+rules catch, nor the relative `../../backend/*` ones they cannot. One genuine defect: `shared/cron.ts`
+carried `import 'server-only'` and read the `CRON_SECRET`, pinning a *bottom-layer* file to the server
+— so anything in `frontend` importing it would have failed the build, which is exactly the blur the
+boundaries exist to prevent. Moved it to `backend/security/cron.ts` (where `attestation`, `injection`,
+`login-guard` and `sentinel` already live) and repointed the six `app/api/cron/*` route handlers that
+use it. The stale "Vercel Cron" comment was corrected to Cloud Scheduler (Vercel is unused per the
+vendor constraint). `shared/site.ts` and `shared/firebase/client.ts` read `process.env` too but only
+`NEXT_PUBLIC_*` config, which is legitimately shared — left untouched.
+
+Verified: typecheck, lint (the boundary enforcer — clean), production build + standalone postbuild,
+`check:links` (36 published, all targets resolve), and the 15 non-emulator unit suites (pricing, fees,
+seo-score, auto-pricing, trend-scoring/pipeline, growth-brief, humanity, ai, comms, margin, newsletter,
+dynamic-pricing, settlement, brief-sdk — all green). The emulator-gated suites (issuance, rules, holds,
+redeem, trend-scan, the cron route tests) were **not run in this pass** — the change is a mechanical
+import-path move with no behaviour change, covered by typecheck + lint + build.
+
 ### 10 November — Trend Intelligence, embedded natively (owner: "embed onto the whole platform, invisible")
 
 The external "Trend Intelligence" spec, built **natively inside TicketRoyality** rather than as a

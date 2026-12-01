@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-import { isAuthorisedCron } from '@/shared/cron';
+import { isAuthorisedCron } from '@/backend/security/cron';
 import { clearConsumedSeatLocks, expireHolds, expireStaleCartOrders } from '@/backend/services/holds';
 import { expireLapsedBookings } from '@/backend/services/hospitality';
 import { purgeSpentAttestations } from '@/backend/security/attestation';

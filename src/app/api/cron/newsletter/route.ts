@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-import { isAuthorisedCron } from '@/shared/cron';
+import { isAuthorisedCron } from '@/backend/security/cron';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

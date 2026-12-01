@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-import { isAuthorisedCron } from '@/shared/cron';
+import { isAuthorisedCron } from '@/backend/security/cron';
 import { expirePlacements } from '@/backend/services/promotions';
 
 export const runtime = 'nodejs';
