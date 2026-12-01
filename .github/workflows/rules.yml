@@ -22,7 +22,7 @@ jobs:
           cache: npm
       # The Firestore emulator needs JDK 21+; the runner's default Java is older and fails
       # it at startup, which had been silently breaking this check.
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
