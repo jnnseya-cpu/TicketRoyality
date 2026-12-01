@@ -993,6 +993,45 @@ price"). One surface leaked face — the homepage **video spotlight** (`VideoAds
 `allInPriceLabelFromMajor`, so every "from £X" on the site includes the fee. Verified:
 typecheck, lint, build.
 
+### 1 December — automated safety net hardened: CI gates + Dependabot (owner: "automated issues/bugs fixing, make it hacker-proof")
+
+Framed honestly first: nothing is "impenetrable". What this adds is **defence-in-depth plus an
+automated net that catches problems before they ship and keeps catching them** — the real,
+verifiable version of the request.
+
+**What already existed** (and was left intact because it is good): a CI workflow (typecheck ·
+lint · build), a gitleaks secret-scan, rules-deploy automation, a deliberately *partial* CSP
+(`frame-ancestors`/`base-uri`/`object-src`/`form-action` + HSTS + `nosniff` + COOP + a scoped
+`Permissions-Policy`) whose own comment explains why a blind `script-src`/`connect-src` would
+white-screen the app — so a full nonce-based CSP stays a live-verified follow-up, **not** a
+one-shot claim. Plus a 555-line `firestore.rules`, App Check, and five backend guards
+(attestation, injection, login-guard, sentinel, and now cron).
+
+**What was missing and is now added:**
+- **CI never ran the tests or `check:links`** — a money-logic or content regression could merge
+  green. Added a `test` job running the 20 self-contained unit suites (`npm run test:unit`, 327
+  tests: pricing, fees, settlement, analytics, margin, humanity, seating, comms failure paths,
+  content gates) and a `check:links` step on the verify job.
+- **CI never ran `npm audit`** — a known-CVE dependency could merge. Added an `audit` job:
+  **blocking on a production-critical** vulnerability (zero today), full prod+dev report printed
+  non-blocking.
+- **No Dependabot** — nothing proposed security updates. Added `.github/dependabot.yml` for the
+  app, the separate `functions/` package, and the Actions themselves: grouped patch/minor, each
+  major its own CI-tested PR.
+- CI Node pinned **20 → 22** to match the `node:22-alpine` Dockerfile Cloud Run runs.
+
+**Dependency reality (honest):** production ships **0 critical**. Three high transitives
+(`@fastify/busboy`, `postcss`, `source-map-js`) had non-breaking fixes — but applying them via
+`npm audit fix` **broke the Next.js build** (PostCSS plugin resolution), so it was reverted; they
+and the remaining prod highs (`firebase`/`grpc-js`, `nodemailer`, `zod` — all breaking majors, and
+`nodemailer` sits on the live ticket-email path) are left to **reviewed, CI-tested Dependabot PRs**
+rather than a blind force-bump that takes the platform down. That caution is the point, not a gap.
+
+Verified: `test:unit` green (exit 0, 327 tests), the blocking audit command exits 0 today, both
+YAML files parse, typecheck clean after the lockfile was restored. **Not verifiable from here:** the
+GitHub Actions jobs running in CI, and the emulator-backed suite as a CI job — both are the next
+increment.
+
 ### 1 December — layer boundary repair: cron auth moved out of `shared/` (owner: "separate frontend and backend and shared, then stabilise")
 
 Audited the four layers against their lint-enforced dependency diagram (`app`/`frontend` →

@@ -1,0 +1,58 @@
+# Automated dependency and security-update PRs.
+#
+# This is the honest mechanism for the dependency upgrades that CANNOT be applied
+# blind: a plain `npm audit fix --force` on this tree downgrades firebase, swaps
+# nodemailer for a breaking major and repoints postcss in a way that broke the
+# Next.js build when tried. Dependabot opens ONE reviewable PR per upgrade, the CI
+# workflow (typecheck · lint · build · unit tests · audit) runs against each, and a
+# human merges only what stays green. That is how a known-CVE dependency gets fixed
+# without taking a live, money-handling platform down to chase an audit number.
+#
+# Security updates (GitHub's vulnerability-driven PRs) are on by default for every
+# ecosystem listed here and are NOT limited by open-pull-requests-limit.
+version: 2
+updates:
+  # The Next.js app at the repo root.
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    labels: ["dependencies"]
+    # Batch the low-risk churn so routine patch/minor bumps arrive as one PR to
+    # review, while each MAJOR (the breaking, higher-risk ones) stays its own PR.
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
+    commit-message:
+      prefix: "deps"
+      prefix-development: "deps-dev"
+
+  # The separately-deployed Cloud Functions package. `firebase deploy` uploads only
+  # this directory, so its dependencies are a distinct supply chain and need their
+  # own watch.
+  - package-ecosystem: npm
+    directory: "/functions"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    labels: ["dependencies", "functions"]
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
+    commit-message:
+      prefix: "deps"
+      prefix-development: "deps-dev"
+
+  # The GitHub Actions themselves — a pinned action is still a dependency that can
+  # be compromised upstream, so it gets patched like any other.
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    labels: ["dependencies", "ci"]
+    commit-message:
+      prefix: "ci"

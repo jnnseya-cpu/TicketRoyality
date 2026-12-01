@@ -9,9 +9,14 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Node 22 across every job — it matches the Dockerfile (node:22-alpine) that Cloud
+# Run actually executes, so CI cannot pass on a runtime the production image rejects.
+env:
+  NODE_VERSION: '22'
+
 jobs:
   verify:
-    name: Typecheck · Lint · Build
+    name: Typecheck · Lint · Build · Links
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -19,14 +24,14 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
 
       - run: npm ci
 
       # Ordered cheapest-first so a type error fails in seconds rather than
       # after a four-minute build.
-      - name: Typecheck
+      - name: Typecheck (app + functions contract guard)
         run: npx tsc --noEmit
 
       - name: Lint (layer boundaries enforced here)
@@ -38,6 +43,63 @@ jobs:
           # The build must succeed with no credentials — that property is what makes
           # preview deployments and this CI job possible at all.
           NEXT_PUBLIC_SITE_URL: https://ci.invalid
+
+      - name: Link graph + article publishing gate
+        run: npm run check:links
+
+  test:
+    name: Unit tests (money, security, content rules)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci
+
+      # The 20 self-contained suites (no Firestore emulator): the pricing/fee maths,
+      # settlement, the humanity/attestation checks, the comms failure paths, and the
+      # content-honesty gates. A regression in any of these is a correctness or money
+      # bug that must never merge green.
+      #
+      # NOTE — not yet in CI: the 27 emulator-backed suites (issuance, rules, holds,
+      # redeem, payment-loop, transfer, zones, hospitality, ...). They need a Firestore
+      # emulator job (firebase-tools is already a devDependency; the runner also needs
+      # Java, present on ubuntu-latest). That is the next CI increment; until it lands,
+      # run `npm test` locally before merging anything that touches those paths.
+      - name: Unit test suite
+        run: npm run test:unit
+
+  audit:
+    name: Dependency vulnerabilities
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci --ignore-scripts
+
+      # BLOCKING: a CRITICAL vulnerability in a dependency that actually ships to
+      # production fails the build outright. There are zero today; this keeps it so.
+      - name: Fail on a production-critical vulnerability
+        run: npm audit --omit=dev --audit-level=critical
+
+      # INFORMATIONAL: the full picture (prod + dev, every severity) is printed for
+      # review but does not block, because the remaining prod highs require breaking
+      # major upgrades (firebase/grpc-js, nodemailer, zod) that Dependabot raises as
+      # individually-tested PRs. Raise the blocking threshold above to `high` once
+      # those are cleared.
+      - name: Full audit report (non-blocking)
+        run: npm audit || true
 
   secrets:
     name: Secret scan
