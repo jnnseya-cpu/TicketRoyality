@@ -21,7 +21,6 @@ import {
   FormMessage,
 } from '@/frontend/components/ui/form';
 import { Input } from '@/frontend/components/ui/input';
-import { PasswordInput } from '@/frontend/components/ui/password-input';
 import { Label } from '@/frontend/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/frontend/components/ui/popover';
 import {
@@ -295,7 +294,6 @@ const schema = z
     lng: z.string().optional(),
     onlineLink: z.string().url('Enter a valid URL.').optional().or(z.literal('')),
     streamUrl: z.string().url('Enter a valid URL.').optional().or(z.literal('')),
-    streamKey: z.string().optional(),
     replayUrl: z.string().url('Enter a valid URL.').optional().or(z.literal('')),
     replayUntil: z.string().optional(),
     chatEnabled: z.boolean(),
@@ -450,7 +448,6 @@ function defaultsFor(event?: Event): FormValues {
       lng: '',
       onlineLink: '',
       streamUrl: '',
-      streamKey: '',
       replayUrl: '',
       replayUntil: '',
       chatEnabled: true,
@@ -508,9 +505,6 @@ function defaultsFor(event?: Event): FormValues {
     lng: event.coordinates ? String(event.coordinates.lng) : '',
     onlineLink: event.onlineLink ?? '',
     streamUrl: event.streamDetails?.streamUrl ?? '',
-    // Deliberately blank: a broadcast credential is never sent back to a browser, not
-    // even the organiser's. Leaving it empty means "keep what is stored".
-    streamKey: '',
     replayUrl: event.streamDetails?.replayUrl ?? '',
     replayUntil: event.streamDetails?.replayUntil ? toLocalInput(event.streamDetails.replayUntil) : '',
     chatEnabled: event.streamDetails?.chatEnabled ?? true,
@@ -789,7 +783,6 @@ export function CreateEventForm({
           values.eventType === 'livestream'
             ? {
                 streamUrl: values.streamUrl ?? '',
-                streamKey: values.streamKey || undefined,
                 chatEnabled: values.chatEnabled,
                 ...(values.replayUrl ? { replayUrl: values.replayUrl } : {}),
                 ...(values.replayUntil
@@ -1451,23 +1444,9 @@ export function CreateEventForm({
                     </FormItem>
                   )}
                 />
-                <FormField
-                  control={form.control}
-                  name="streamKey"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Stream key</FormLabel>
-                      <FormControl>
-                        <PasswordInput {...field} />
-                      </FormControl>
-                      <FormDescription>
-                        Never sent back to any browser, including yours. Leave blank to keep the
-                        one you set.
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                {/* The stream key was removed: the platform never used it, and storing a
+                    broadcast credential on a world-readable event document was a leak with no
+                    purpose. The organiser keeps it on their own streaming service. */}
                 <FormField
                   control={form.control}
                   name="replayUrl"

@@ -463,23 +463,25 @@ export interface TicketTier {
  * ## What is gated, and what honestly cannot be
  *
  * `streamUrl` is an embed the organiser supplies — an unlisted YouTube or Vimeo link,
- * usually. It **never reaches a browser that does not hold a valid ticket**: the watch
- * page asks the server, the server checks for a ticket, and only then is the URL in the
- * response at all. Putting it in the page and hiding the player would be theatre; anyone
- * can read a page source.
+ * usually. The watch page asks the server, the server checks for a ticket, and only then
+ * is the URL in the response. (SECURITY NOTE: `streamDetails` currently lives on the event
+ * document, which is world-readable once the event is published, so a direct Firestore read
+ * can still reach `streamUrl` — a free-viewing bypass tracked for relocation to a
+ * server-only collection. See STATUS.md, 12 Dec security remediation.)
  *
- * What that does *not* do is stop a ticket holder pasting the link into a group chat.
+ * What gating does *not* do is stop a ticket holder pasting the link into a group chat.
  * Preventing that needs signed, short-lived playback URLs from a streaming provider, and
  * a streaming provider is a sixth vendor. Until that decision is taken, the honest
  * position — stated here, on the organiser's form and on the watch page — is that access
  * is gated at the door, not at the pixel.
  *
- * `streamKey` is the organiser's own broadcast credential and is **never** returned to
- * any client, including the organiser's own browser after it is set.
+ * `streamKey` was removed: the platform never used it (the organiser broadcasts to their
+ * own service with it elsewhere), so storing a broadcast credential on a world-readable
+ * event document was a leak with no purpose. The organiser keeps their key on their own
+ * streaming platform; TicketRoyality does not hold it.
  */
 export interface StreamDetails {
   streamUrl: string;
-  streamKey?: string;
   chatEnabled: boolean;
   /** Watchable after the event, for holders. Absent means the stream ends with the event. */
   replayUrl?: string;

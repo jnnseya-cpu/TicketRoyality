@@ -194,10 +194,22 @@ so the findings are specific gaps, not a broken foundation.
 - Verified: `npm run test:url-safety` (5 tests — rejects javascript:/data:/vbscript:/file:/blob:/
   rtmp:, casing and whitespace variants, relative and protocol-relative), typecheck, lint, build.
 
+### Fixed — stream broadcast-credential leak (P1 → removed)
+- `streamKey` (the organiser's broadcast credential) was stored on the world-readable event
+  document, so anyone could read it via the client SDK and hijack the broadcast. Investigation
+  showed **the platform never read or used `streamKey` anywhere** — the organiser broadcasts
+  with it on their own service. So it is now **not stored at all**: removed from the type, the
+  organiser form, and the write payload. Zero functional loss, credential leak gone.
+- Verified: typecheck, lint, build; no `streamKey` reference remains outside the explanatory
+  comment.
+
 ### Known and being worked, not yet fixed (honest status)
-- **P1 — stream credential leak.** `streamDetails` (incl. `streamKey`, `streamUrl`) lives on
-  the world-readable published event doc; anyone can read it via the client SDK, bypassing the
-  stream gate and exposing the broadcast key. Fix: relocate to a server-only collection.
+- **P2 — free stream viewing via direct event read.** `streamDetails.streamUrl`/`replayUrl`
+  still live on the world-readable event doc, so a direct Firestore read reaches the stream URL
+  without a ticket (a free-viewing bypass; was P1 while it also leaked the key — now that the
+  key is gone it is a revenue bypass, not a credential breach). Fix: relocate `streamDetails` to
+  a server-only collection written by an organiser-authenticated route and read by `streaming.ts`
+  via the Admin SDK; needs a one-off migration of existing livestream events.
 - **P2 — unauthenticated `/api/checkout`** trusts a client `userId` (free-ticket minting into
   any account + inventory DoS + the loyalty-presale eligibility bypass). Fix: `requireUser`.
 - **P2 — box-office PIN brute-force** (4-char PIN, no throttle → mint valid tickets).
