@@ -212,7 +212,6 @@ so the findings are specific gaps, not a broken foundation.
   via the Admin SDK; needs a one-off migration of existing livestream events.
 - **P2 — unauthenticated `/api/checkout`** trusts a client `userId` (free-ticket minting into
   any account + inventory DoS + the loyalty-presale eligibility bypass). Fix: `requireUser`.
-- **P2 — box-office PIN brute-force** (4-char PIN, no throttle → mint valid tickets).
 - **P2 — client-driven login throttle** (bypassable + targeted-lockout DoS; App Check is the
   real fix, owner-side).
 - **P2 — `CRON_SECRET` reused for 9 HMAC purposes with silent fail-open to source-visible
@@ -223,6 +222,17 @@ so the findings are specific gaps, not a broken foundation.
   gated), SSRF DNS-rebind on outbound webhooks, cancellation under-refunds the service fee,
   box-office sale lacks request idempotency, `/api/health` provider enumeration, `.env.example`
   populated, SVG upload (low — served from the separate storage origin, so cross-origin only).
+
+### Fixed — box-office PIN brute-force (P2)
+- `/api/box-office/sell` and `/api/box-office/sale-tickets` authorise door staff by a per-event
+  PIN. The PIN minimum was 4 chars and verification had no rate limit, so a public eventId plus
+  a few thousand unthrottled requests could find the PIN and then **mint valid admission
+  tickets** and corrupt the organiser's owed-fee accounting. Now: PIN minimum raised to 6, and
+  every PIN check is rate-limited (reusing the login-guard counters under a `box-office-pin`
+  namespace, keyed by event/sale + network, 6 per identifier / 20 per network / 15-min window,
+  fail-open on datastore outage so a door is never bricked). A wrong PIN records a failure and
+  returns 401; exhausting the budget returns 429 with `Retry-After`.
+- Verified: typecheck, lint, build (throttle reuses the already-tested login-guard primitives).
 
 ### Fixed — constant-time cron auth (P3)
 - `isAuthorisedCron` compared the bearer token with `===`, which short-circuits on the first

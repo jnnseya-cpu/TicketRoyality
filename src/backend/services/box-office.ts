@@ -46,7 +46,10 @@ export async function setBoxOfficePin(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!isAdminConfigured()) return { ok: false, error: 'Unavailable right now.' };
   const clean = pin.trim();
-  if (clean.length < 4) return { ok: false, error: 'Use a PIN of at least 4 characters.' };
+  // Six, not four: a 4-digit numeric PIN is 10,000 guesses, and even behind the
+  // per-event/per-network throttle a longer floor is cheap defence in depth. Verification
+  // is rate-limited in the routes so a brute force never gets near the space anyway.
+  if (clean.length < 6) return { ok: false, error: 'Use a PIN of at least 6 characters.' };
 
   const db = getAdminDb();
   const event = await db.collection('events').doc(eventId).get();

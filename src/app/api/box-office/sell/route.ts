@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { requireUser } from '@/backend/auth/require-user';
 import { getAdminDb, isAdminConfigured } from '@/backend/firebase/admin';
 import { sellAtDoor, verifyBoxOfficePin } from '@/backend/services/box-office';
+import { callerIp, checkLogin, recordFailure } from '@/backend/security/login-guard';
 import { reportError } from '@/backend/observability/report-error';
 import type { BoxOfficeTender } from '@/shared/types';
 
@@ -45,8 +46,26 @@ export async function POST(request: Request) {
   // Authorise: PIN first (staff link), else the owning organiser (dashboard).
   let soldBy: string;
   if (typeof body.pin === 'string' && body.pin.length > 0) {
+    // Throttle PIN guessing per event + per network. Without this a public eventId plus an
+    // unthrottled 4–6 digit PIN is a few thousand requests from minting valid tickets. Reuses
+    // the login-guard counters under their own namespace, so door guessing and sign-in
+    // guessing never share a budget (one must not lock the other out).
+    const ip = callerIp(request);
+    const verdict = await checkLogin(eventId, ip, 'box-office-pin');
+    if (!verdict.allowed) {
+      return NextResponse.json(
+        { error: 'Too many wrong PIN attempts. Wait a few minutes and try again.' },
+        {
+          status: 429,
+          headers: verdict.retryAfter ? { 'Retry-After': String(verdict.retryAfter) } : undefined,
+        }
+      );
+    }
     const ok = await verifyBoxOfficePin(eventId, body.pin);
-    if (!ok) return NextResponse.json({ error: 'Wrong door PIN.' }, { status: 401 });
+    if (!ok) {
+      await recordFailure(eventId, ip, 'box-office-pin');
+      return NextResponse.json({ error: 'Wrong door PIN.' }, { status: 401 });
+    }
     soldBy = 'door';
   } else {
     const caller = await requireUser(request);
