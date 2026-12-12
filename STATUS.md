@@ -155,6 +155,55 @@ is precisely what caused the confusion this file exists to end.
 | Google Maps key | **CLOSED.** `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` is declared in `apphosting.yaml` (event map + browse map), `GOOGLE_MAPS_SERVER_KEY` powers geocoding. Keys live in the console, referrer/API-restricted. | `docs/07` |
 
 
+## 12 December 2026 — security deep-dive remediation (owner: "find every security issue, fix and close them")
+
+A full attack-surface audit (Firestore/Storage rules, all 73 API routes + webhooks, auth/
+roles/secrets, money integrity, and injection/XSS/SSRF), each finding verified against the
+code before any fix. Framed honestly: no system is "impenetrable", but the real holes found
+are being closed worst-first, each in its own verified commit. The baseline is strong —
+default-deny rules, centralised `verifyIdToken(token, true)`, Firestore-authoritative roles
+with no custom-claim desync, server-side price recomputation, idempotent signed webhooks —
+so the findings are specific gaps, not a broken foundation.
+
+### Fixed — Firestore rules: free-admission + privilege escalation (P0/P1)
+- **P0 — self-minted tickets.** `tickets` create let any signed-in user write a `valid`
+  ticket for themselves with no payment. Combined with the door's unsigned-ticket grandfather
+  path (`redeem.ts`) and stream access checking only that a valid ticket *document* exists
+  (`streaming.ts`), a free account could forge a ticket and get **free physical entry and
+  free stream access to any paid event**. No client code mints tickets except the superuser
+  offline-payment screen, so create is now `isSuperuser()` only.
+- **P1 — self-granted privilege/payouts.** `noPrivilegedFields()` was a deny-list missing
+  `whiteLabel`, `stripeConnectId`, `stripeConnectPayoutsEnabled`, so a user could self-grant
+  the white-label revenue tier or self-enable Stripe payouts via a profile update. And the
+  `users` *create* rule guarded none of the money fields, so a new account could seed its own
+  `commissionPercent: 0` (then frozen in by the update guard). Both closed; the deny-list is
+  documented as requiring every new privileged field be added.
+- Verified: `npm run test:rules` — **56/56** (7 new tests proving each hole closed and that
+  the superuser mint + ordinary self-edit still work). `firestore.rules` is deployed by the
+  `deploy-rules` workflow on merge to main.
+
+### Known and being worked, not yet fixed (honest status)
+- **P1 — `streamUrl` XSS → account takeover.** Organiser-supplied `streamUrl` is rendered
+  into `<iframe src>` with no scheme check; a `javascript:` value steals a ticket-holder's
+  session. (Also `website`/`sponsor.url` into `<a href>`.) Fix: shared https-only URL guard
+  at every render sink. — next commit.
+- **P1 — stream credential leak.** `streamDetails` (incl. `streamKey`, `streamUrl`) lives on
+  the world-readable published event doc; anyone can read it via the client SDK, bypassing the
+  stream gate and exposing the broadcast key. Fix: relocate to a server-only collection.
+- **P2 — unauthenticated `/api/checkout`** trusts a client `userId` (free-ticket minting into
+  any account + inventory DoS + the loyalty-presale eligibility bypass). Fix: `requireUser`.
+- **P2 — box-office PIN brute-force** (4-char PIN, no throttle → mint valid tickets).
+- **P2 — client-driven login throttle** (bypassable + targeted-lockout DoS; App Check is the
+  real fix, owner-side).
+- **P2 — `CRON_SECRET` reused for 9 HMAC purposes with silent fail-open to source-visible
+  constants.** Fix: fail closed; per-purpose key derivation.
+- **P2 — coupons enumerable** by any signed-in user (needs server-side coupon validation so
+  the collection can be closed, because the cart reads codes client-side today).
+- **P2/P3 — KODA (mobile-money) idempotency key break + amount not reconciled** (latent; rail
+  gated), SSRF DNS-rebind on outbound webhooks, non-constant-time cron compare, SVG upload,
+  cancellation under-refunds the service fee, box-office sale lacks request idempotency,
+  `/api/health` provider enumeration, `.env.example` populated.
+
 ## 18 August 2026 — first live test day, and what it changed
 
 Everything below was driven by one person actually testing the platform. Each row was

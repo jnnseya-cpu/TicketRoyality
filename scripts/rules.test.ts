@@ -249,6 +249,24 @@ async function main() {
     );
   });
 
+  await test('a new user cannot seed a bespoke commission at creation', async () => {
+    // update's noPrivilegedFields() froze these — but a crafted first write bypassed it,
+    // and 0% once seeded is frozen in forever. create now forbids them outright.
+    const uid = 'new-commission';
+    const db = env.authenticatedContext(uid).firestore();
+    await assertFails(
+      setDoc(doc(db, 'users', uid), signupPayload({ uid, commissionPercent: 0, adminFee: 0 }))
+    );
+  });
+
+  await test('a new user cannot seed white-label or payout flags at creation', async () => {
+    const uid = 'new-wl';
+    const db = env.authenticatedContext(uid).firestore();
+    await assertFails(
+      setDoc(doc(db, 'users', uid), signupPayload({ uid, stripeConnectPayoutsEnabled: true }))
+    );
+  });
+
   await test('a new user cannot create a profile at somebody else’s uid', async () => {
     const uid = 'new-5';
     const db = env.authenticatedContext(uid).firestore();
@@ -383,6 +401,27 @@ async function main() {
     );
   });
 
+  await test('a user cannot self-grant the white-label tier', async () => {
+    // whiteLabel is superuser-granted (platform revenue share). Self-enabling it lets an
+    // organiser sell under their own brand and set their own fan fee without approval.
+    await assertFails(
+      updateDoc(doc(customer, 'users', CUSTOMER.uid), {
+        whiteLabel: { enabled: true, buyerFeePct: 0, buyerFeeFixedMinor: 0, feeMode: 'pass', platformPct: 0 },
+      })
+    );
+  });
+
+  await test('a user cannot self-enable Stripe payouts', async () => {
+    // The settlement layer reads stripeConnectPayoutsEnabled before paying. Self-setting
+    // it (with an attacker-controlled stripeConnectId) is a direct attempt at payout fraud.
+    await assertFails(
+      updateDoc(doc(customer, 'users', CUSTOMER.uid), {
+        stripeConnectId: 'acct_attacker',
+        stripeConnectPayoutsEnabled: true,
+      })
+    );
+  });
+
   await test('a user can still edit their own name and photo', async () => {
     await assertSucceeds(
       updateDoc(doc(customer, 'users', CUSTOMER.uid), {
@@ -439,6 +478,44 @@ async function main() {
 
   await test('a buyer cannot change their own ticket price', async () => {
     await assertFails(updateDoc(doc(customer, 'tickets', 't-1'), { price: 0 }));
+  });
+
+  await test('a customer cannot self-mint a valid ticket (free-admission hole)', async () => {
+    // The forged ticket needs no payment, no inventory and no seat lock; an unsigned
+    // ticket is admitted at the door and stream access only checks a valid ticket exists.
+    await assertFails(
+      setDoc(doc(customer, 'tickets', 'forged-1'), {
+        userId: CUSTOMER.uid,
+        organizerId: ORGANISER.uid,
+        eventId: 'e-1',
+        status: 'valid',
+        price: 250,
+      })
+    );
+  });
+
+  await test('an organiser cannot mint a free valid ticket into their own event either', async () => {
+    await assertFails(
+      setDoc(doc(organiser, 'tickets', 'forged-2'), {
+        userId: ORGANISER.uid,
+        organizerId: ORGANISER.uid,
+        eventId: 'e-1',
+        status: 'valid',
+        price: 0,
+      })
+    );
+  });
+
+  await test('a superuser can still mint a ticket (offline-payment settlement path)', async () => {
+    await assertSucceeds(
+      setDoc(doc(admin, 'tickets', 'minted-by-admin'), {
+        userId: CUSTOMER.uid,
+        organizerId: ORGANISER.uid,
+        eventId: 'e-1',
+        status: 'valid',
+        price: 25,
+      })
+    );
   });
 
   console.log('\nfirestore.rules — notifications\n');

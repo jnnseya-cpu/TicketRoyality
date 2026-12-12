@@ -33,11 +33,19 @@ service cloud.firestore {
     }
 
     /* Fields a user must never be able to set on themselves. Role escalation,
-       account approval, bespoke commission and wallet balances are admin-only. */
+       account approval, bespoke commission, wallet balances, the white-label tier and
+       the Stripe-Connect payout flags are all admin- or server-only. These are set by
+       the Admin SDK (white-label grant, Connect onboarding, commission overrides), which
+       bypasses these rules — so listing them here costs no legitimate write and closes
+       self-service privilege escalation and self-enabled payouts.
+
+       NOTE: this is a deny-list. Any NEW privilege- or money-bearing field added to the
+       user document must be added here too, or it is self-settable by default. */
     function noPrivilegedFields() {
       return !request.resource.data.diff(resource.data).affectedKeys()
         .hasAny(['userType', 'status', 'commissionPercent', 'adminFee', 'wallet',
-                 'welcomeBonusGranted']);
+                 'welcomeBonusGranted', 'whiteLabel', 'stripeConnectId',
+                 'stripeConnectPayoutsEnabled']);
     }
 
     /* ---------------------------------------------------------------- */
@@ -79,11 +87,20 @@ service cloud.firestore {
       // So a created wallet is pinned to the welcome default: no more than the bonus
       // everyone gets, and nothing pre-spent or pre-purchased. WELCOME_BONUS_ACU = 100
       // (shared/constants/billing.ts); rules cannot import, so the literal is mirrored.
+      // The create rule also pins the privileged/money fields: `noPrivilegedFields()`
+      // guards UPDATE, but a crafted first write bypassed it entirely — a new account
+      // could seed its own `commissionPercent: 0` / `adminFee: 0` (frozen in forever by
+      // the update guard), self-enable `whiteLabel`, or set `stripeConnectPayoutsEnabled`
+      // before the settlement layer ever reads it. None of these is set at registration,
+      // so forbidding them at create costs no legitimate flow.
       allow create: if isSelf(uid)
                     && request.resource.data.uid == uid
                     && request.resource.data.userType in ['customer', 'organiser']
                     && (request.resource.data.userType != 'organiser'
                         || request.resource.data.status == 'pending')
+                    && !request.resource.data.keys().hasAny(
+                         ['commissionPercent', 'adminFee', 'whiteLabel', 'stripeConnectId',
+                          'stripeConnectPayoutsEnabled'])
                     && (!('wallet' in request.resource.data)
                         || (request.resource.data.wallet.balanceAcu <= 100
                             && request.resource.data.wallet.lifetimeGrantedAcu <= 100
@@ -133,12 +150,19 @@ service cloud.firestore {
                        || (isSignedIn() && resource.data.userId == request.auth.uid)
                        || (isSignedIn() && resource.data.organizerId == request.auth.uid);
 
-      // Tickets are normally minted server-side after payment. A signed-in user may
-      // only create a ticket for themselves, and only in the 'valid' state.
-      allow create: if isSuperuser()
-                    || (isSignedIn()
-                        && request.resource.data.userId == request.auth.uid
-                        && request.resource.data.status == 'valid');
+      // Tickets are minted server-side after payment (the issuance function and the
+      // checkout/box-office routes, all via the Admin SDK, which bypasses these rules),
+      // or by a superuser settling an approved offline payment from the dashboard.
+      //
+      // The old rule also let any signed-in user create a ticket for THEMSELVES in the
+      // 'valid' state. Nothing legitimate used it — no client code mints tickets except
+      // the superuser offline-payment screen — and it was a free-admission hole: a forged
+      // ticket needs no payment, no inventory, no seat lock, and because an unsigned
+      // ticket is admitted at the door (redeem.ts grandfather path) and stream access
+      // only checks that a valid ticket document exists, a self-minted document bought
+      // free entry and free stream access to any paid event. Client create is now denied;
+      // only a superuser (the offline-payment path) may create directly.
+      allow create: if isSuperuser();
 
       // Redemption is the organiser's job. The only field the organiser may change is
       // the status, and only from valid -> redeemed, so a ticket can never be reset
