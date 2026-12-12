@@ -41,7 +41,7 @@ async function seed(
   stream: Record<string, unknown> = {},
   ticket: Record<string, unknown> | null = { status: 'valid' }
 ) {
-  for (const c of ['events', 'tickets', 'stream_views', 'stream_chat']) {
+  for (const c of ['events', 'tickets', 'stream_views', 'stream_chat', 'event_streams']) {
     const snap = await db.collection(c).get();
     await Promise.all(snap.docs.map((d) => d.ref.delete()));
   }
@@ -121,6 +121,68 @@ async function run() {
     const access = await streaming.streamAccessFor(EVENT, HOLDER);
     assert.equal(access.ok, false);
     if (!access.ok) assert.equal(access.reason, 'not-a-stream');
+  });
+
+  /* ------------------------------------------------------------------ */
+  /* The server-only store (event_streams), and its write path          */
+  /* ------------------------------------------------------------------ */
+
+  const CANON_URL = 'https://player.example.com/live/canonical-embed';
+
+  await test('the URL is read from the server-only event_streams collection', async () => {
+    await seed(SOON);
+    // Remove the legacy on-event field entirely: access must still work from event_streams.
+    await db.collection('events').doc(EVENT).update({ streamDetails: null });
+    const saved = await streaming.saveStreamDetails(EVENT, ORGANISER, {
+      streamUrl: CANON_URL,
+      chatEnabled: true,
+    });
+    assert.equal(saved.ok, true);
+    // The event document must NOT carry the URL — that was the leak.
+    const evt = await db.collection('events').doc(EVENT).get();
+    assert.ok(!JSON.stringify(evt.data()).includes('canonical-embed'), 'URL must not be on the event doc');
+    const access = await streaming.streamAccessFor(EVENT, HOLDER);
+    assert.equal(access.ok, true);
+    if (access.ok) assert.equal(access.streamUrl, CANON_URL);
+  });
+
+  await test('the canonical event_streams entry wins over a legacy on-event field', async () => {
+    await seed(SOON); // writes legacy LIVE_URL on the event
+    await streaming.saveStreamDetails(EVENT, ORGANISER, { streamUrl: CANON_URL, chatEnabled: true });
+    const access = await streaming.streamAccessFor(EVENT, HOLDER);
+    assert.equal(access.ok, true);
+    if (access.ok) assert.equal(access.streamUrl, CANON_URL, 'server copy, not the legacy one');
+  });
+
+  await test('saveStreamDetails refuses a javascript: URL (XSS at the player)', async () => {
+    await seed(SOON);
+    const result = await streaming.saveStreamDetails(EVENT, ORGANISER, {
+      streamUrl: 'javascript:fetch("//evil")',
+      chatEnabled: true,
+    });
+    assert.equal(result.ok, false);
+    if (!result.ok) assert.equal(result.status, 400);
+  });
+
+  await test('saveStreamDetails refuses a caller who does not own the event', async () => {
+    await seed(SOON);
+    const result = await streaming.saveStreamDetails(EVENT, STRANGER, {
+      streamUrl: CANON_URL,
+      chatEnabled: true,
+    });
+    assert.equal(result.ok, false);
+    if (!result.ok) assert.equal(result.status, 403);
+  });
+
+  await test('getStreamDetailsForOwner returns the URL to the owner and refuses a stranger', async () => {
+    await seed(SOON);
+    await streaming.saveStreamDetails(EVENT, ORGANISER, { streamUrl: CANON_URL, chatEnabled: true });
+    const owner = await streaming.getStreamDetailsForOwner(EVENT, ORGANISER);
+    assert.equal(owner.ok, true);
+    if (owner.ok) assert.equal(owner.details?.streamUrl, CANON_URL);
+    const stranger = await streaming.getStreamDetailsForOwner(EVENT, STRANGER);
+    assert.equal(stranger.ok, false);
+    if (!stranger.ok) assert.equal(stranger.status, 403);
   });
 
   /* ------------------------------------------------------------------ */

@@ -194,7 +194,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
             <RichText text={event.description} className="text-muted-foreground" />
           </section>
 
-          {event.eventType === 'livestream' && event.streamDetails && (
+          {event.eventType === 'livestream' && (
             <Card className="border-destructive/30">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -205,10 +205,12 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
                 <div className="flex aspect-video items-center justify-center rounded-lg border border-border bg-black/60 text-sm text-muted-foreground">
                   The stream begins at {formatEventDate(event.date)}
                 </div>
+                {/* The stream URL and replay are no longer on the public event document (they
+                    moved to the server-only event_streams collection), so this panel speaks
+                    generally rather than reading them. Specifics are gated behind the player. */}
                 <p className="text-xs text-muted-foreground">
-                  Ticket holders watch here, with live chat
-                  {event.streamDetails.replayUrl ? ' and a replay afterwards' : ''}. The player
-                  opens shortly before the start.
+                  Ticket holders watch here, with live chat. The player opens shortly before
+                  the start, and a replay may be available afterwards.
                 </p>
                 <Button variant="royal" asChild>
                   <Link href={`/events/${event.id}/watch`}>Open the player</Link>

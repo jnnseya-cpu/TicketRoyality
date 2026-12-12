@@ -399,6 +399,15 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    /* Livestream details — the embed URL and replay URL. Denied to every client: the event
+       document is world-readable once published, so keeping the stream URL there let anyone
+       read it with a direct Firestore query and watch a paid stream without a ticket. It now
+       lives here, server-only. Written by `/api/events/[id]/stream` (which proves the caller
+       owns the event) and read by `streaming.ts` (Admin SDK) only after a ticket is checked. */
+    match /event_streams/{eventId} {
+      allow read, write: if false;
+    }
+
     /* The door blocklist. Read and written exclusively through server routes that prove
        the caller owns the event being scanned. A client write here could bar somebody
        else's customers, or quietly delete the entry barring itself. */

@@ -518,6 +518,19 @@ async function main() {
     );
   });
 
+  await test('no client can read or write event_streams (the stream URL store)', async () => {
+    // The stream URL moved here off the world-readable event doc; it must be server-only.
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'event_streams', 'e-1'), {
+        streamUrl: 'https://player.example.com/secret',
+        chatEnabled: true,
+      });
+    });
+    await assertFails(getDoc(doc(customer, 'event_streams', 'e-1')));
+    await assertFails(getDoc(doc(organiser, 'event_streams', 'e-1')));
+    await assertFails(setDoc(doc(organiser, 'event_streams', 'e-1'), { streamUrl: 'https://x' }));
+  });
+
   console.log('\nfirestore.rules — notifications\n');
 
   await env.withSecurityRulesDisabled(async (ctx) => {

@@ -203,13 +203,26 @@ so the findings are specific gaps, not a broken foundation.
 - Verified: typecheck, lint, build; no `streamKey` reference remains outside the explanatory
   comment.
 
+### Fixed — stream URL relocated off the public event document (P2)
+- `streamDetails.streamUrl`/`replayUrl` lived on the world-readable event doc, so a direct
+  Firestore read reached the stream URL without a ticket (free viewing of a paid stream). Moved
+  to a **server-only `event_streams/{eventId}` collection** (rules: `read, write: if false`):
+  written by a new organiser-authenticated route `POST /api/events/[id]/stream` (ownership proven
+  from the token; URL scheme validated server-side — a `javascript:` URL is refused), read by
+  `streaming.ts` via the Admin SDK only after a ticket check, with a `GET` for the edit form to
+  prefill. The organiser form no longer writes `streamDetails` onto the event; the public event
+  page no longer reads it. A legacy fallback keeps pre-migration events working, and
+  `scripts/migrate-stream-details.ts` (`npm run migrate:streams`) moves existing events and
+  strips the field.
+- Verified: `test:streaming` 24/24 (incl. canonical-store read, precedence over the legacy field,
+  `javascript:` refusal, owner-only save/get), `test:rules` 57/57 (incl. `event_streams` denied to
+  clients), typecheck, lint, build.
+- **OWNER ACTION:** run `npm run migrate:streams -- --project <prod>` once after deploy to move
+  existing livestream events and close the residual leak on old data. The organiser livestream
+  create/edit UX was changed but could not be click-tested here (no browser) — worth one manual
+  check that creating/editing a livestream still saves the URL.
+
 ### Known and being worked, not yet fixed (honest status)
-- **P2 — free stream viewing via direct event read.** `streamDetails.streamUrl`/`replayUrl`
-  still live on the world-readable event doc, so a direct Firestore read reaches the stream URL
-  without a ticket (a free-viewing bypass; was P1 while it also leaked the key — now that the
-  key is gone it is a revenue bypass, not a credential breach). Fix: relocate `streamDetails` to
-  a server-only collection written by an organiser-authenticated route and read by `streaming.ts`
-  via the Admin SDK; needs a one-off migration of existing livestream events.
 - **P2 — unauthenticated `/api/checkout`** trusts a client `userId` (free-ticket minting into
   any account + inventory DoS + the loyalty-presale eligibility bypass). Fix: `requireUser`.
 - **P2 — client-driven login throttle** (bypassable + targeted-lockout DoS; App Check is the

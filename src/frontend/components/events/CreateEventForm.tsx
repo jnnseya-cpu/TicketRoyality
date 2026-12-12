@@ -612,6 +612,42 @@ export function CreateEventForm({
   const sessions = useFieldArray({ control: form.control, name: 'sessions' });
 
   const eventType = form.watch('eventType');
+
+  /*
+   * Prefill the stream fields for an existing livestream from the server-only store
+   * (event_streams), where they now live instead of on the world-readable event document.
+   * defaultsFor() still fills them from the legacy on-event field for events not yet
+   * migrated; this overwrites with the canonical server copy whenever one exists.
+   */
+  React.useEffect(() => {
+    if (!existingEvent || existingEvent.eventType !== 'livestream') return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await authedFetch(`/api/events/${existingEvent.id}/stream`);
+        if (!res.ok) return;
+        const { details } = (await res.json()) as {
+          details: {
+            streamUrl?: string;
+            chatEnabled?: boolean;
+            replayUrl?: string;
+            replayUntil?: string;
+          } | null;
+        };
+        if (cancelled || !details) return;
+        form.setValue('streamUrl', details.streamUrl ?? '');
+        form.setValue('chatEnabled', details.chatEnabled ?? true);
+        form.setValue('replayUrl', details.replayUrl ?? '');
+        form.setValue('replayUntil', details.replayUntil ? toLocalInput(details.replayUntil) : '');
+      } catch {
+        // Non-fatal: the organiser can re-enter the URL; leave the fields as prefilled.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [existingEvent, form]);
+
   const isRecurring = form.watch('isRecurring');
   const watchedSeating = form.watch('seating');
   const watchedZones = form.watch('zones');
@@ -779,17 +815,10 @@ export function CreateEventForm({
             ? { lat: Number(values.lat), lng: Number(values.lng) }
             : undefined,
         onlineLink: values.eventType === 'online' ? values.onlineLink || undefined : undefined,
-        streamDetails:
-          values.eventType === 'livestream'
-            ? {
-                streamUrl: values.streamUrl ?? '',
-                chatEnabled: values.chatEnabled,
-                ...(values.replayUrl ? { replayUrl: values.replayUrl } : {}),
-                ...(values.replayUntil
-                  ? { replayUntil: new Date(values.replayUntil).toISOString() }
-                  : {}),
-              }
-            : undefined,
+        // Stream details are NOT written to the event document (it is world-readable once
+        // published, which would leak the stream URL). They are saved separately, after the
+        // event is created/updated, to the server-only event_streams collection via
+        // POST /api/events/[id]/stream — see the submit handler below.
         price: Number.isFinite(cheapest) ? cheapest : 0,
         currency: values.currency,
         ticketTiers: values.ticketTiers.map((tier) => ({
@@ -996,6 +1025,36 @@ export function CreateEventForm({
             variant: 'destructive',
             title: 'Event saved, access code was not',
             description: 'Open the event again and re-enter the code.',
+          });
+        }
+      }
+
+      /*
+       * Stream details go to the server too, never onto the event document — the event is
+       * world-readable once published, so a stream URL on it could be read directly without
+       * a ticket. The server (event_streams, Admin SDK) is the only place it lives, and the
+       * route re-checks event ownership and validates the URL scheme.
+       */
+      if (values.eventType === 'livestream') {
+        const response = await authedFetch(`/api/events/${eventId}/stream`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            streamUrl: values.streamUrl ?? '',
+            chatEnabled: values.chatEnabled,
+            ...(values.replayUrl ? { replayUrl: values.replayUrl } : {}),
+            ...(values.replayUntil
+              ? { replayUntil: new Date(values.replayUntil).toISOString() }
+              : {}),
+          }),
+        });
+        if (!response.ok) {
+          // The event saved; the stream did not. Say so — a livestream event with no stored
+          // URL is one whose ticket holders reach a dead player.
+          toast({
+            variant: 'destructive',
+            title: 'Event saved, stream details were not',
+            description: 'Open the event again and re-enter the stream URL (it must be https).',
           });
         }
       }

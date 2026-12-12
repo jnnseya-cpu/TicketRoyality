@@ -2,6 +2,7 @@ import 'server-only';
 
 import { getAdminDb, isAdminConfigured } from '@/backend/firebase/admin';
 import { reportError } from '@/backend/observability/report-error';
+import { safeHttpUrl } from '@/shared/url-safety';
 import type { StreamDetails } from '@/shared/types';
 
 /**
@@ -33,6 +34,14 @@ import type { StreamDetails } from '@/shared/types';
 
 const VIEWS = 'stream_views';
 const CHAT = 'stream_chat';
+/**
+ * Stream details live in their OWN collection, denied to every client, because the event
+ * document is world-readable once published and a stream URL on it could be read directly
+ * without a ticket. Written by `/api/events/[id]/stream` (owner-checked), read here only
+ * after a ticket is verified. A legacy fallback to `event.streamDetails` keeps events
+ * created before this split working until the one-off migration moves them.
+ */
+const STREAMS = 'event_streams';
 
 export type StreamAccess =
   | {
@@ -72,7 +81,11 @@ export async function streamAccessFor(eventId: string, userId: string): Promise<
     }
 
     const event = eventSnap.data() as { date?: string; streamDetails?: StreamDetails };
-    const stream = event.streamDetails;
+    // Canonical store is the server-only `event_streams` collection; fall back to the old
+    // on-event field for events not yet migrated. The date still comes from the event doc.
+    const streamSnap = await db.collection(STREAMS).doc(eventId).get();
+    const stream =
+      (streamSnap.exists ? (streamSnap.data() as StreamDetails) : undefined) ?? event.streamDetails;
     if (!stream?.streamUrl && !stream?.replayUrl) {
       return { ok: false, status: 404, reason: 'not-a-stream', error: 'This event is not streamed.' };
     }
@@ -280,5 +293,89 @@ export async function hideChatMessage(
   } catch (error) {
     reportError(error, { scope: 'stream.moderate', messageId });
     return false;
+  }
+}
+
+/**
+ * Save a livestream's details to the server-only `event_streams` collection.
+ *
+ * Writes ONLY after proving the caller owns the event. URLs are scheme-validated here too
+ * (defence in depth): the organiser form is client-side and bypassable, and a `javascript:`
+ * stream URL would be an XSS at the watch page. Non-http(s) URLs are rejected outright.
+ */
+export async function saveStreamDetails(
+  eventId: string,
+  organizerId: string,
+  details: {
+    streamUrl?: string;
+    chatEnabled?: boolean;
+    replayUrl?: string;
+    replayUntil?: string;
+    openMinutesBefore?: number;
+  }
+): Promise<{ ok: true } | { ok: false; status: 400 | 403 | 404 | 503; error: string }> {
+  if (!isAdminConfigured()) return { ok: false, status: 503, error: 'Unavailable right now.' };
+
+  const streamUrl = safeHttpUrl(details.streamUrl);
+  if (!streamUrl) {
+    return { ok: false, status: 400, error: 'Enter a valid https stream URL.' };
+  }
+  // Replay is optional, but if present it must be a safe http(s) URL too.
+  let replayUrl: string | undefined;
+  if (details.replayUrl && details.replayUrl.trim() !== '') {
+    const safeReplay = safeHttpUrl(details.replayUrl);
+    if (!safeReplay) return { ok: false, status: 400, error: 'Enter a valid https replay URL.' };
+    replayUrl = safeReplay;
+  }
+
+  try {
+    const db = getAdminDb();
+    const event = await db.collection('events').doc(eventId).get();
+    if (!event.exists) return { ok: false, status: 404, error: 'Event not found.' };
+    if (event.data()?.organizerId !== organizerId) {
+      return { ok: false, status: 403, error: 'Not your event.' };
+    }
+
+    const stored: StreamDetails = {
+      streamUrl,
+      chatEnabled: Boolean(details.chatEnabled),
+      ...(replayUrl ? { replayUrl } : {}),
+      ...(details.replayUntil ? { replayUntil: details.replayUntil } : {}),
+      ...(typeof details.openMinutesBefore === 'number' && Number.isFinite(details.openMinutesBefore)
+        ? { openMinutesBefore: details.openMinutesBefore }
+        : {}),
+    };
+    await db.collection(STREAMS).doc(eventId).set(stored);
+    return { ok: true };
+  } catch (error) {
+    reportError(error, { scope: 'stream.save', eventId });
+    return { ok: false, status: 503, error: 'Could not save the stream details.' };
+  }
+}
+
+/**
+ * The stored stream details, for prefilling the organiser's edit form. Owner-only (it
+ * carries the stream URL). Reads the server-only collection, falling back to the legacy
+ * on-event field for events not yet migrated. Never exposed to a non-owner.
+ */
+export async function getStreamDetailsForOwner(
+  eventId: string,
+  organizerId: string
+): Promise<{ ok: true; details: StreamDetails | null } | { ok: false; status: 403 | 404 | 503; error: string }> {
+  if (!isAdminConfigured()) return { ok: false, status: 503, error: 'Unavailable right now.' };
+  try {
+    const db = getAdminDb();
+    const event = await db.collection('events').doc(eventId).get();
+    if (!event.exists) return { ok: false, status: 404, error: 'Event not found.' };
+    if (event.data()?.organizerId !== organizerId) {
+      return { ok: false, status: 403, error: 'Not your event.' };
+    }
+    const snap = await db.collection(STREAMS).doc(eventId).get();
+    const legacy = (event.data() as { streamDetails?: StreamDetails }).streamDetails;
+    const details = (snap.exists ? (snap.data() as StreamDetails) : undefined) ?? legacy ?? null;
+    return { ok: true, details };
+  } catch (error) {
+    reportError(error, { scope: 'stream.read-owner', eventId });
+    return { ok: false, status: 503, error: 'Could not load the stream details.' };
   }
 }
