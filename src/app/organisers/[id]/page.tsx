@@ -10,6 +10,7 @@ import { Button } from '@/frontend/components/ui/button';
 import { EventCard } from '@/frontend/components/events/EventCard';
 import { getPublicOrganiser, getPublicOrganiserEvents } from '@/backend/services/public-profiles';
 import { avatarSeed } from '@/shared/constants/placeholder-images';
+import { safeHttpUrl } from '@/shared/url-safety';
 import { coverArtDataUri } from '@/shared/brand/cover-art';
 
 /**
@@ -95,9 +96,9 @@ export default async function OrganiserDetailPage({
           </div>
 
           <div className="flex gap-2">
-            {organiser.website && (
+            {safeHttpUrl(organiser.website) && (
               <Button variant="outline" size="sm" asChild>
-                <a href={organiser.website} target="_blank" rel="noopener noreferrer">
+                <a href={safeHttpUrl(organiser.website)!} target="_blank" rel="noopener noreferrer">
                   <Globe className="h-4 w-4" /> Website
                 </a>
               </Button>

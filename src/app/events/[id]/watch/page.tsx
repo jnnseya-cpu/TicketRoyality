@@ -13,6 +13,7 @@ import { Input } from '@/frontend/components/ui/input';
 import { useAuth } from '@/frontend/hooks/use-auth';
 import { authedFetch } from '@/frontend/lib/authed-fetch';
 import { db, isFirebaseConfigured } from '@/shared/firebase/client';
+import { safeHttpUrl } from '@/shared/url-safety';
 import { collection, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore';
 
 interface ChatMessage {
@@ -191,13 +192,21 @@ export default function WatchPage() {
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="space-y-3">
           <div className="aspect-video w-full overflow-hidden rounded-lg border border-border bg-black">
-            <iframe
-              src={access.streamUrl}
-              title="Live stream"
-              className="h-full w-full"
-              allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
-              allowFullScreen
-            />
+            {safeHttpUrl(access.streamUrl) ? (
+              <iframe
+                src={safeHttpUrl(access.streamUrl)!}
+                title="Live stream"
+                className="h-full w-full"
+                // Scheme is already validated to http(s); the sandbox is defence in depth.
+                sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
+                allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
+                allowFullScreen
+              />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center p-4 text-center text-sm text-muted-foreground">
+                This stream could not be loaded. The organiser needs to set a valid https stream link.
+              </div>
+            )}
           </div>
           <p className="text-xs text-muted-foreground">
             This link is yours. Sharing it lets other people watch without a ticket — we can see

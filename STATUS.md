@@ -182,11 +182,19 @@ so the findings are specific gaps, not a broken foundation.
   the superuser mint + ordinary self-edit still work). `firestore.rules` is deployed by the
   `deploy-rules` workflow on merge to main.
 
+### Fixed — `javascript:` URL XSS → account takeover (P1)
+- Organiser/user-supplied URLs are written to Firestore by the client SDK, validated only by
+  a client `z.string().url()`, which accepts `javascript:`/`data:`. Rendered into `<iframe src>`
+  (livestream) or `<a href>` (organiser website, sponsor link), a `javascript:` value executed
+  in the app origin and could steal a ticket-holder's Firebase session.
+- New `shared/url-safety.ts` `safeHttpUrl()` returns a URL only if it parses AND is http(s);
+  applied at every render sink (watch iframe — now also `sandbox`ed — organiser website, the
+  uncoded sponsor link; the coded sponsor link already routed through the validated `/r/`).
+  The guard is at the render boundary because the stored data is client-written and untrusted.
+- Verified: `npm run test:url-safety` (5 tests — rejects javascript:/data:/vbscript:/file:/blob:/
+  rtmp:, casing and whitespace variants, relative and protocol-relative), typecheck, lint, build.
+
 ### Known and being worked, not yet fixed (honest status)
-- **P1 — `streamUrl` XSS → account takeover.** Organiser-supplied `streamUrl` is rendered
-  into `<iframe src>` with no scheme check; a `javascript:` value steals a ticket-holder's
-  session. (Also `website`/`sponsor.url` into `<a href>`.) Fix: shared https-only URL guard
-  at every render sink. — next commit.
 - **P1 — stream credential leak.** `streamDetails` (incl. `streamKey`, `streamUrl`) lives on
   the world-readable published event doc; anyone can read it via the client SDK, bypassing the
   stream gate and exposing the broadcast key. Fix: relocate to a server-only collection.

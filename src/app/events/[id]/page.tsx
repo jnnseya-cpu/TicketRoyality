@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { EventStructuredData } from '@/frontend/components/seo/StructuredData';
 import { RelatedLinks } from '@/frontend/components/seo/RelatedLinks';
 import { relatedGroups } from '@/shared/related';
+import { safeHttpUrl } from '@/shared/url-safety';
 import type { Metadata } from 'next';
 import { CalendarDays, Clock, ExternalLink, Radio, Share2, Ticket, Users } from 'lucide-react';
 
@@ -288,8 +289,8 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
                     >
                       {logo}
                     </a>
-                  ) : sponsor.url ? (
-                    <a key={sponsor.name} href={sponsor.url} rel="sponsored noopener" target="_blank">
+                  ) : safeHttpUrl(sponsor.url) ? (
+                    <a key={sponsor.name} href={safeHttpUrl(sponsor.url)!} rel="sponsored noopener" target="_blank">
                       {logo}
                     </a>
                   ) : (
