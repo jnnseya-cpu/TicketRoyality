@@ -220,9 +220,16 @@ so the findings are specific gaps, not a broken foundation.
 - **P2 — coupons enumerable** by any signed-in user (needs server-side coupon validation so
   the collection can be closed, because the cart reads codes client-side today).
 - **P2/P3 — KODA (mobile-money) idempotency key break + amount not reconciled** (latent; rail
-  gated), SSRF DNS-rebind on outbound webhooks, non-constant-time cron compare, SVG upload,
-  cancellation under-refunds the service fee, box-office sale lacks request idempotency,
-  `/api/health` provider enumeration, `.env.example` populated.
+  gated), SSRF DNS-rebind on outbound webhooks, cancellation under-refunds the service fee,
+  box-office sale lacks request idempotency, `/api/health` provider enumeration, `.env.example`
+  populated, SVG upload (low — served from the separate storage origin, so cross-origin only).
+
+### Fixed — constant-time cron auth (P3)
+- `isAuthorisedCron` compared the bearer token with `===`, which short-circuits on the first
+  differing byte and leaks the secret over many requests. Now `timingSafeEqual` on
+  length-checked buffers, matching every other HMAC check on the platform. (The KODA webhook
+  signature verifier already had the length-guarded constant-time compare — an audit finding
+  that was already closed in the code.) Verified: typecheck, lint.
 
 ## 18 August 2026 — first live test day, and what it changed
 
