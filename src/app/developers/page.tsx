@@ -74,8 +74,9 @@ export default function DevelopersPage() {
         </Badge>
         <h1 className="font-headline text-3xl font-bold sm:text-5xl">The TicketRoyality API</h1>
         <p className="mt-4 text-lg text-muted-foreground">
-          Read your events and tickets from your own systems, and get told when something
-          happens. A sandbox key in a minute, webhooks that are signed and replay-safe.
+          Pull your events and tickets straight into your own systems, and get pinged the
+          moment a sale, scan or refund lands. Sandbox key in a minute; webhooks signed,
+          timestamped and replay-safe.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Button asChild size="lg">

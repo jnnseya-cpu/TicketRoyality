@@ -22,7 +22,7 @@ const PRINCIPLES = [
   {
     icon: Cpu,
     title: 'Automate the boring parts',
-    body: 'Marketing copy, recommendations and similar-event discovery are generated on demand. Organisers spend their time on the event, not on the spreadsheet.',
+    body: 'Draft marketing copy, fan recommendations, similar-event discovery and prices that move with demand are all generated on demand — so your time goes on the show, not the spreadsheet.',
   },
   {
     icon: Globe,
@@ -103,8 +103,8 @@ export default function AboutUsPage() {
       <div className="rounded-xl border border-primary/25 bg-primary/5 p-8 text-center">
         <h2 className="font-headline text-2xl font-bold">Work with us</h2>
         <p className="mx-auto mt-3 max-w-xl text-muted-foreground">
-          Whether you run one club night a month or a 90,000-seat stadium, the platform scales to
-          you.
+          One club night a month or a 90,000-seat stadium — the platform scales to you. Keep
+          100% of face value, sell at the door, and go live the same day you sign up.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Button variant="royal" asChild>

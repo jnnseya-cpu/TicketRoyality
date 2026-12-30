@@ -50,7 +50,8 @@ export default function ContactPage() {
         </Badge>
         <h1 className="font-headline text-3xl font-bold sm:text-5xl">Talk to us</h1>
         <p className="mt-4 text-lg text-muted-foreground">
-          One address, answered by people. Whatever it is about, this reaches us.
+          One address, answered by actual people — not a ticket queue that forgets you.
+          Whatever it’s about, this reaches us.
         </p>
 
         <Card className="mx-auto mt-8 max-w-xl border-primary/30 bg-card/60">
