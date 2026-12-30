@@ -11,11 +11,13 @@ import {
   Megaphone,
   Palette,
   QrCode,
+  Radio,
   ScanLine,
   ShieldCheck,
   Store,
   Ticket,
   TrendingUp,
+  LineChart,
   Users,
   WifiOff,
   Banknote,
@@ -99,7 +101,11 @@ const CORE_FEATURES = [
   {
     icon: Ticket,
     title: 'Sell anything, any way',
-    body: 'Concerts, matches, conferences, festivals, VIP nights — with tiers, presales, season tickets, tables and tracked promoter links, all from one event.',
+    // All built & tested per STATUS: tiers, presales (sales windows), season passes +
+    // loyalty presale, hospitality tables, per-session/agenda, hidden tiers + access codes,
+    // partner links, and the fundraising suite (pay-what-you-want, donations + Gift Aid,
+    // silent auctions, gift registries).
+    body: 'Concerts, matches, conferences, festivals, VIP nights — tiers, presales, season tickets, tables, workshops and invite-only rates from one event. Raising money? Pay-what-you-want, donations with UK Gift Aid, silent auctions and gift registries are built in too.',
   },
   {
     icon: Palette,
@@ -142,7 +148,24 @@ const CORE_FEATURES = [
   {
     icon: BarChart3,
     title: 'Real-Time Dashboard',
-    body: 'Sales, attendance, revenue and who has walked in — updating live on one screen as it happens.',
+    body: 'Sales, attendance, revenue and who has walked in — updating live on one screen as it happens, with a sell-out projection and an arrival curve built from real door scans.',
+  },
+  {
+    icon: LineChart,
+    title: 'Prices that move with demand',
+    // Automatic dynamic pricing: deterministic rules (≤25% left or a demand rush → +15% to a
+    // +50% cap; slow inside 14 days → −10% to a −30% floor), cron-run, applied in a
+    // transaction, emailed with a 24h undo, never repricing a tier held in a live checkout.
+    // Plus AI suggestions the organiser applies. Both in STATUS "AI dynamic selling".
+    body: 'Turn on automatic pricing and a tier nudges up when it’s nearly gone or selling fast, and eases down if a date lags in its final fortnight — every change capped, emailed to you, and reversible with one tap. Or let the AI read your sell-through and suggest a price you approve.',
+  },
+  {
+    icon: Radio,
+    title: 'Stream it live, sell the seat and the sofa',
+    // Live streaming & hybrid (STATUS, 19 emulator tests): ticket-gated player, live chat,
+    // configurable door time, optional replay. Honest limit kept: access is gated at the
+    // door, not the pixel — no DRM claim.
+    body: 'Run it online or hybrid: a player only your ticket-holders can open, with live chat, a door that opens minutes before you start and an optional replay afterwards. Sell the room and the stream from the very same event.',
   },
   {
     icon: Armchair,
@@ -194,6 +217,8 @@ const REVENUE_TOOLS = [
   { name: 'Discount codes & tracked promoter links', live: true }, // coupons + partner attribution shipped
   { name: 'Sell at the door — cash, card or mobile money', live: true }, // box-office / door sales
   { name: 'Season tickets, presales & renewals', live: true }, // season passes + loyalty presale + holder-first renewal
+  { name: 'Livestream & hybrid access', live: true }, // streaming.ts — ticket-gated player, 19 tests
+  { name: 'Fundraising — donations, Gift Aid, auctions & registries', live: true }, // donations/gift-aid/auctions/registry — all built & tested
   // Still specified and absent. Listed rather than hidden — an organiser choosing a
   // platform is entitled to know what is coming — but marked, because this block must
   // never read as live when the code is not.

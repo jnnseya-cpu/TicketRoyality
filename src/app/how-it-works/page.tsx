@@ -5,6 +5,7 @@ import {
   BarChart3,
   CreditCard,
   Crown,
+  LineChart,
   QrCode,
   Radio,
   ScanLine,
@@ -12,6 +13,7 @@ import {
   ShieldCheck,
   Smartphone,
   Sparkles,
+  Store,
   Ticket,
   Wallet,
 } from 'lucide-react';
@@ -60,32 +62,52 @@ const ORGANISER_STEPS = [
   {
     icon: Ticket,
     title: 'Build the event',
-    body: 'Tiered pricing (early bird, general, VIP, hospitality), colour-coded seating sections with lettered rows and automatic seat labels, speakers, recurring series, and physical, online or live stream formats.',
+    body: 'Tiers (early bird, general, VIP), presales and season tickets, hospitality tables sold on a deposit, pay-what-you-want, invite-only rates behind an access code, colour-coded seating with real seat labels — and physical, online or hybrid livestream formats.',
+  },
+  {
+    icon: LineChart,
+    title: 'Price it to sell out',
+    // Automatic dynamic pricing + AI suggestion (STATUS "AI dynamic selling"). Never reprices
+    // a tier held in a live checkout; automatic changes are capped and reversible.
+    body: 'Switch on automatic pricing: a tier climbs when it’s nearly gone or selling fast, and softens if a date lags in its final fortnight — every change capped and reversible, emailed with a one-tap undo. Or take an AI price suggestion you approve yourself.',
   },
   {
     icon: ScanLine,
     title: 'Run the door without exposing your books',
-    body: 'Share a scoped check-in link with gate staff. It validates tickets for that one event and nothing else — no sales figures, no customer records, no access to your other events.',
+    body: 'Share a scoped check-in link with gate staff. It validates tickets for that one event and nothing else — no sales figures, no customer records, no access to your other events — and keeps scanning with no signal at all, syncing every entry when it’s back.',
   },
   {
     icon: ShieldCheck,
     title: 'Reject what should be rejected',
-    body: 'A ticket for a different event is refused. A ticket already scanned is refused. Results are colour-coded so a volunteer can read them across a noisy foyer.',
+    body: 'A ticket for a different event is refused. An already-scanned ticket is refused. A forwarded screenshot is stale within 30 seconds. Results are colour-coded so a volunteer can read them across a noisy foyer.',
+  },
+  {
+    icon: Store,
+    title: 'Sell at the door',
+    // box-office.ts — walk-up sales through the one issuance path, PIN-gated staff link.
+    body: 'Take walk-up sales in cash, card or mobile money — each a real, scannable, counted ticket at the same price as online. Hand your gate team a PIN-protected link and they sell without ever touching your login.',
   },
   {
     icon: BarChart3,
     title: 'Watch the numbers move',
-    body: 'Gross and net sales, orders, commission withheld and running balance, with per-event and per-category breakdowns. Every table exports to CSV.',
+    // 0% commission now, so the old "commission withheld" line is stale. The real analytics
+    // are richer: sell-out projection, arrival curve from door scans, tier mix, no-show.
+    body: 'Live sales and revenue, a sell-out projection that states its own confidence, an arrival curve built from real door scans to staff the gate, tier mix and no-show rate. Every table exports to CSV.',
   },
   {
     icon: Crown,
-    title: 'Buy your way to the front',
-    body: 'Purchase a homepage video ad slot, a featured event placement or a newsletter spotlight directly from your dashboard.',
+    title: 'Get your event seen',
+    // STATUS: placements are enquiries, not a payment flow — but the homepage video ad is
+    // real (organiser uploads an MP4 that plays while a Spotlight placement is active) and
+    // the weekly newsletter is built. Reframed off the removed "purchase a slot" claim.
+    body: 'Feature an event, upload a short video ad that plays muted in the homepage spotlight, and reach buyers through the weekly newsletter built from live events. Placements are arranged with us rather than charged by the click.',
   },
   {
     icon: Radio,
-    title: 'Stream it',
-    body: 'Live stream events get their own filter, a player on the event page, and the data model for chat, polling and on-demand replay.',
+    title: 'Stream it live',
+    // Live streaming & hybrid (STATUS, 19 tests): ticket-gated player, live chat, door time,
+    // optional replay. No "polling"/"data model" vagueness — chat and replay actually work.
+    body: 'A player only your ticket-holders can open, with live chat named from the ticket, a door that opens minutes before you start and an optional replay afterwards. Sell the room and the stream from one event.',
   },
 ];
 

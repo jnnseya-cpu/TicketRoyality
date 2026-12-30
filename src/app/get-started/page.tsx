@@ -33,7 +33,7 @@ const PATHS = [
     points: [
       `${DEFAULT_COMMISSION_PERCENT}% commission — you keep 100% of your ticket value`,
       'Free events cost nothing at all',
-      'Seat maps, tiers, coupons and door scanning included',
+      'Colour-coded seat maps, presales, dynamic pricing, livestream & offline door scanning — all included',
     ],
   },
   {
