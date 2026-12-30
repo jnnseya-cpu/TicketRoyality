@@ -31,7 +31,7 @@ const STEPS = [
   {
     icon: Megaphone,
     title: 'Share what you actually like',
-    body: 'Post your link to the events you would recommend anyway. A click is a click, never an impression, and the last click within seven days before a purchase is the one that counts.',
+    body: 'Post your link to the events you would recommend anyway. A click is a click, never an impression, and the last link clicked within 30 days before a purchase is the one that counts.',
   },
   {
     icon: BadgeCheck,
@@ -117,7 +117,7 @@ export default function GrowthPage() {
             <ul className="space-y-2 text-sm text-muted-foreground">
               <li>
                 <strong className="text-foreground">Attribution</strong> — the last real click
-                within seven days, never an impression.
+                within 30 days, never an impression.
               </li>
               <li>
                 <strong className="text-foreground">Base</strong> — a percentage of face value,
